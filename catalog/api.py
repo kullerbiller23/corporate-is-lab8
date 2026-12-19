@@ -1,12 +1,20 @@
+from django.urls import path
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
+from rest_framework.views import APIView
 
 from .filters import ProductFilter
 from .models import Category, Product, Review
-from .serializers import CategorySerializer, ProductSerializer, ReviewSerializer
+from .serializers import (
+    CategorySerializer,
+    ProductSerializer,
+    ReviewSerializer,
+    SuggestionSerializer,
+)
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
@@ -32,10 +40,13 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
             .order_by("-created_at")
         )
 
+    @extend_schema(methods=["GET"], responses=ReviewSerializer(many=True))
+    @extend_schema(methods=["POST"], request=ReviewSerializer, responses={201: ReviewSerializer})
     @action(
         detail=True,
         methods=["get", "post"],
         permission_classes=[permissions.IsAuthenticatedOrReadOnly],
+        pagination_class=None,
     )
     def reviews(self, request, slug=None):
         product = self.get_object()
@@ -55,4 +66,31 @@ router = DefaultRouter()
 router.register("categories", CategoryViewSet)
 router.register("products", ProductViewSet, basename="product")
 
-urlpatterns = router.urls
+
+class SuggestAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="q",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="Поисковый запрос с возможной опечаткой",
+            )
+        ],
+        responses=SuggestionSerializer,
+    )
+    def get(self, request):
+        query = request.query_params.get("q", "").strip()
+        product = Product.objects.active().similar_to(query).first() if query else None
+        data = (
+            {"suggestion": product.name, "slug": product.slug}
+            if product is not None
+            else {"suggestion": None, "slug": None}
+        )
+        return Response(SuggestionSerializer(data).data)
+
+
+urlpatterns = router.urls + [path("suggest/", SuggestAPIView.as_view(), name="suggest")]

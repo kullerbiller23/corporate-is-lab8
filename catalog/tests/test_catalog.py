@@ -129,6 +129,19 @@ class CatalogApiTests(CatalogTestCase):
         self.assertEqual(response.data["results"][0]["sku"], "BK-1")
         self.assertEqual(response.data["results"][0]["discount_percent"], 33)
 
+    def test_suggest_returns_product_link_for_typo(self):
+        response = self.api.get("/api/catalog/suggest/", {"q": "ноутбк"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data,
+            {"suggestion": self.laptop.name, "slug": self.laptop.slug},
+        )
+
+    def test_suggest_without_match_returns_nulls(self):
+        response = self.api.get("/api/catalog/suggest/", {"q": "абракадабра"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"suggestion": None, "slug": None})
+
     def test_review_via_api_requires_auth(self):
         url = f"/api/catalog/products/{self.laptop.slug}/reviews/"
         self.assertEqual(self.api.post(url, {"rating": 4, "text": "ok"}).status_code, 401)
