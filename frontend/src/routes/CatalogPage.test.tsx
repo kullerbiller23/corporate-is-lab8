@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
+import { makePage, makeProduct } from '../test/fixtures'
 import { server } from '../test/server'
 import { renderRoute } from '../test/render'
 import CatalogPage from './CatalogPage'
@@ -61,4 +62,34 @@ test('при пустом результате показывает подска
   const link = await screen.findByRole('link', { name: 'Книга «Канбан»' })
   expect(link).toHaveAttribute('href', '/products/bk-007')
   expect(screen.getByText(/Возможно, вы искали/)).toBeInTheDocument()
+})
+
+test('текстовые фильтры цены отправляют один запрос после задержки 300 мс', async () => {
+  let requested: string[] = []
+  server.use(
+    http.get('*/api/catalog/products/', ({ request }) => {
+      requested.push(new URL(request.url).search)
+      return HttpResponse.json(makePage([makeProduct()]))
+    }),
+  )
+  renderRoute(<CatalogPage />)
+  await screen.findByText('Книга «Чистый код»')
+  requested = []
+  const input = screen.getByLabelText('Цена от')
+  fireEvent.change(input, { target: { value: '1' } })
+  fireEvent.change(input, { target: { value: '10' } })
+  fireEvent.change(input, { target: { value: '1000' } })
+
+  expect(requested).toHaveLength(0)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  })
+  expect(requested).toHaveLength(0)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  })
+
+  expect(requested).toHaveLength(1)
+  expect(new URLSearchParams(requested[0]).get('price_min')).toBe('1000')
+  expect(screen.getByTestId('location')).toHaveTextContent('/?price_min=1000')
 })
