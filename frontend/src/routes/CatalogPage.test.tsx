@@ -44,3 +44,21 @@ test('при ошибке сервера показывает сообщение
   expect(await screen.findByRole('alert')).toHaveTextContent('Сервис недоступен')
   expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument()
 })
+
+test('при пустом результате показывает подсказку и ведёт на найденный товар', async () => {
+  server.use(
+    http.get('*/api/catalog/products/', () =>
+      HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
+    ),
+    http.get('*/api/catalog/suggest/', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('q')).toBe('канбон')
+      return HttpResponse.json({ suggestion: 'Книга «Канбан»', slug: 'bk-007' })
+    }),
+  )
+  renderRoute(<CatalogPage />, '/?q=канбон')
+
+  expect(await screen.findByText(/Ничего не найдено/)).toBeInTheDocument()
+  const link = await screen.findByRole('link', { name: 'Книга «Канбан»' })
+  expect(link).toHaveAttribute('href', '/products/bk-007')
+  expect(screen.getByText(/Возможно, вы искали/)).toBeInTheDocument()
+})
