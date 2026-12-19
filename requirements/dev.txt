@@ -1,0 +1,5 @@
+-r base.txt
+django-debug-toolbar==9.0.0
+ruff==0.17.1
+pre-commit==4.7.0
+coverage==7.16.2

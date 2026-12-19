@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+**/__pycache__
+*.pyc
+.env
+.env.*
+!.env.example
+db.sqlite3
+media/
+staticfiles/
+.ruff_cache/
+nginx/certs/
+backups/

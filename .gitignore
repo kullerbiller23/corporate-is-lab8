@@ -1,0 +1,38 @@
+# Virtual environments
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.prod.example
+
+# Production secrets, certificates and backups
+.env.prod
+nginx/certs/
+backups/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Tool caches
+.ruff_cache/
+
+# Test/coverage reports
+.coverage
+htmlcov/
