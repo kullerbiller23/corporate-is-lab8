@@ -12,3 +12,4 @@ staticfiles/
 .ruff_cache/
 nginx/certs/
 backups/
+frontend/
