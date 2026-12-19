@@ -1,8 +1,8 @@
-# Corporate IS — Lab 7
+# Corporate IS — Lab 8
 
-Лабораторная работа №7: **Прод-подобный стенд в Docker, релиз и hotfix по git-flow. Контрольная точка №1**.
+Лабораторная работа №8: **Фронтенд на React + TypeScript — контракт API из OpenAPI, каталог на TanStack Query и React Router**.
 
-Интернет-магазин на Django: каталог и поиск PostgreSQL, корзина, заказы с промокодами и письмами, личный кабинет, панель менеджера, REST API с JWT, тесты с покрытием. В лабораторной №7 добавлен production-подобный стенд: multi-stage образ, gunicorn, nginx с HTTPS, отдельный сервис миграций, healthcheck, релиз 1.0.0 по git-flow и hotfix 1.0.1.
+Интернет-магазин на Django: каталог и поиск PostgreSQL, корзина, заказы с промокодами и письмами, личный кабинет, панель менеджера, REST API с JWT, production-подобный стенд. В лабораторной №8 добавлен SPA-фронтенд: OpenAPI-схема и генерация TypeScript-типов, каталог с фильтрами в адресе, карточка товара и отзывы, TanStack Query, React Router 8 в режиме данных, Vitest + MSW, подсказка при опечатке, хлебные крошки и общий debounce текстовых фильтров.
 
 ## Стек
 
@@ -12,6 +12,8 @@
 - `gunicorn==26.2.0`, `nginx:1.29-alpine` (production-стенд)
 - PostgreSQL 16 (`pg_trgm`), Docker Compose, Mailpit (`axllent/mailpit`)
 - `django-debug-toolbar` 9.0.0 (dev), `ruff==0.17.1`, `pre-commit==4.7.0`, `coverage==7.16.2`
+- `drf-spectacular==0.30.0`, генератор типов `openapi-typescript@7.13.0` (через npx)
+- Фронтенд: React 19.3.1, TypeScript 7.0.2, Vite 8.4.4, TanStack Query 5.108.9, React Router 8.5.5, `openapi-fetch` 0.17.0; Vitest 5.1.2, Testing Library 16.3.3, MSW 3.0.12, `oxlint` 1.97.0; в Docker — `node:24-slim`
 
 ## Что реализовано
 
@@ -108,13 +110,13 @@ docker compose exec web coverage report --fail-under=80
 docker compose exec web coverage html     # htmlcov/index.html на хосте
 ```
 
-`config/settings/test.py` использует `MD5PasswordHasher`, чтобы не тратить время на медленный хешер: 32 теста идут около 0.6 с. Запуск без `--settings=config.settings.test` тоже корректен. `coverage` настроен в `pyproject.toml`; `.coverage` и `htmlcov/` в `.gitignore`.
+`config/settings/test.py` использует `MD5PasswordHasher`, чтобы не тратить время на медленный хешер: 34 теста идут менее секунды. Запуск без `--settings=config.settings.test` тоже корректен. `coverage` настроен в `pyproject.toml`; `.coverage` и `htmlcov/` в `.gitignore`.
 
 ## Тесты и покрытие
 
-- **32 теста, все OK**: 12 тестов каталога из lab5, 2 теста корзины, 7 тестов сервисов заказов, 3 теста HTML-представлений заказов, 5 API-тестов JWT/заказов/прав, 1 дополнительный тест и 2 теста hotfix-валидатора телефона.
+- **34 теста, все OK**: 14 тестов каталога (12 из lab5 и 2 новых API-теста подсказок), 2 теста корзины, 7 тестов сервисов заказов, 3 теста HTML-представлений заказов, 5 API-тестов JWT/заказов/прав, 1 дополнительный тест и 2 теста hotfix-валидатора телефона.
 - Дополнительный тест: `cart/tests/test_api.py::CartApiStockLimitTests::test_patch_quantity_more_than_stock_is_limited` — `PATCH /api/cart/items/<id>/` с количеством 999 для товара с остатком 3 возвращает `quantity=3`, `count=3`, `total=3000.00`.
-- `coverage report` после hotfix: **TOTAL 1041 statements, 138 missed, 87%** (порог `--fail-under=80` пройден). Наименее покрыты `seed_catalog` (0%, демонстрационная команда), HTML-ветки корзины/заказов и admin-действия; критические сервисы заказов и API — 88–96%.
+- `coverage report` после добавления lab8: **TOTAL 1057 statements, 138 missed, 87%** (порог `--fail-under=80` пройден). Наименее покрыты `seed_catalog` (0%, демонстрационная команда), HTML-ветки корзины/заказов и admin-действия; критические сервисы заказов и API — 88–96%.
 - Проверено, что 29 исходных тестов после включения JWT дают ожидаемое изменение: тест отзыва каталога с анонимным POST теперь ждёт 401 вместо 403.
 
 ## Ручные проверки
@@ -275,7 +277,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec db sh -c 'pg
 - Ветка `hotfix/1.0.1` создана от `main` (не от `develop`), чтобы исправление попало в работающую версию без незавершённых изменений.
 - `orders/validators.py::normalize_phone()` приводит российские номера к `+7XXXXXXXXXX`: `+7 913 123-45-67`, `8 (913) 123-45-67`, `89131234567`, `9131234567` → `+79131234567`; короткие/иностранные/нечисловые значения → `ValidationError`.
 - `CheckoutForm.clean_phone()` использует валидатор (ошибка под полем формы); `CheckoutSerializer.validate_phone()` переводит Django `ValidationError` в DRF `ValidationError` (ответ 400 с ошибкой у поля `phone`). Это единое правило для HTML-формы и API.
-- `orders/tests/test_validators.py`: 2 теста (`SimpleTestCase`, `subTest`); API-тесты обновлены: телефон `8 (913) 000-00-00`, после заказа проверяется сохранённый `+79130000000`. Всего 32 теста, все OK.
+- `orders/tests/test_validators.py`: 2 теста (`SimpleTestCase`, `subTest`); API-тесты обновлены: телефон `8 (913) 000-00-00`, после заказа проверяется сохранённый `+79130000000`. Всего 34 теста, все OK.
 - `config/__init__.py` → `__version__ = "1.0.1"`; в `CHANGELOG.md` сверху добавлен раздел `[1.0.1] — 2026-12-19` с описанием исправления.
 - Коммиты: `fix(orders): normalize customer phone number` и `chore(release): 1.0.1`. PR `hotfix/1.0.1 → main` влит merge-коммитом, на коммит слияния поставлен аннотированный тег `v1.0.1`; затем hotfix влит в `develop` merge-коммитом (отдельный PR) и ветка удалена.
 - Стенд обновлён тегом `v1.0.1` (`APP_VERSION=1.0.1`, `up -d --build`): `/healthz/` → 1.0.1; новый заказ через HTTPS с телефоном `8 (913) 555-12-34` сохранён как `+79135551234`, некорректный номер отклоняется.
@@ -291,3 +293,65 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec db sh -c 'pg
 - `release/1.0.0` → PR №2 в `main` (merge commit `3e191da`), аннотированный тег `v1.0.0`; обратный PR №3 `release/1.0.0 → develop` (merge commit `360f1c2`), ветка удалена.
 - `hotfix/1.0.1` → PR в `main` (merge commit), тег `v1.0.1`; PR обратно в `develop` (merge commit), ветка удалена.
 - В `git log --oneline --graph --all` видны слияния feature-, release- и hotfix-веток; `main` содержит релизы 1.0.0 и 1.0.1, `develop` — их обратные слияния.
+
+## Лабораторная №8 — React + TypeScript витрина
+
+База: `develop` лабораторной №7 (v1.0.1, hotfix телефона). Контрольная точка №1 из части 8 lab7 (релиз 1.1.0) не выполнялась.
+
+### OpenAPI и схема
+
+- В `requirements/base.txt` добавлен `drf-spectacular==0.30.0`; в `INSTALLED_APPS` — `drf_spectacular`, в `REST_FRAMEWORK` — `DEFAULT_SCHEMA_CLASS: drf_spectacular.openapi.AutoSchema`.
+- `SPECTACULAR_SETTINGS`: `TITLE: "Магазин: REST API"`, `VERSION: "1.2.0"`, `SERVE_INCLUDE_SCHEMA: False`, `COMPONENT_SPLIT_REQUEST: True` (отдельные `Product` и `ProductRequest`).
+- `config/urls.py`: `/api/schema/` (YAML) и `/api/docs/` (Swagger UI); проверено: оба адреса отвечают 200, Swagger показывает параметры `ProductFilter`.
+- Исправлены неточности схемы:
+  1. `Product.in_stock -> bool`, `Product.discount_percent -> int`, `ProductSerializer.get_rating(...) -> float | None` — вместо строк;
+  2. `CategorySerializer.parent = SlugRelatedField(..., allow_null=True)` — корневая категория действительно `parent: null`;
+  3. `@extend_schema` на `ProductViewSet.reviews`: GET `responses=ReviewSerializer(many=True)`, POST `request=ReviewSerializer, responses={201: ReviewSerializer}`, `@action(..., pagination_class=None)` — массив отзывов, не товар и не пагинированный объект.
+- `python manage.py spectacular --validate --file /tmp/schema.yml`: предупреждений/ошибок по **catalog** нет. Оставшиеся 5 warnings и 15 errors относятся к `cart`/`orders` и запланированы к исправлению в lab9 (по методичке).
+- **Самостоятельное задание 1 (подсказка при опечатке):** `GET /api/catalog/suggest/?q=…` — `SuggestAPIView`, `SuggestionSerializer` с `suggestion: string | null`, `slug: string | null`. Использует `Product.objects.active().similar_to(q).first()`, описан в OpenAPI и типах. На dev: `q=канбон` → `{"suggestion":"Книга «Канбан»","slug":"bk-007"}`. Добавлены 2 Django API-теста (нашлась подсказка / null без совпадений), всего backend-тестов 34.
+- После изменения схемы `npm run api:types` заново сгенерировал `frontend/src/api/schema.d.ts` (≈1300 строк); файл коммитится.
+
+### Фронтенд
+
+- `frontend/` создан `create-vite` с шаблоном `react-ts`; удалены демо-файлы. Node 24 LTS в Docker-образе `node:24-slim`; на хосте Node 26.14, npm 11.21 (совместим).
+- В `docker-compose.yml` добавлен сервис `frontend` (перед `mailpit`): `node:24-slim`, `npm ci && npm run dev -- --host 0.0.0.0`, порт `${FRONTEND_HOST_PORT:-5173}:5173`, `VITE_PROXY_TARGET: http://web:8000`, volume `frontend_node_modules`; в `.env.example` — `FRONTEND_HOST_PORT=5173`, в `.dockerignore` — `frontend/`.
+- `vite.config.ts`: прокси `/api` и `/media` на `process.env.VITE_PROXY_TARGET ?? http://127.0.0.1:8000` с `changeOrigin: false`; поэтому Django видит `Host: localhost:5173`. Проверено `curl http://localhost:5173/api/catalog/products/?page=1` → 20 results, `next` ведёт на `http://localhost:5173/...`.
+- `package.json`: `dev`, `build`, `lint` (oxlint), `typecheck`, `test`, `test:watch`, `preview`, `api:types` (`npx --yes openapi-typescript@7.13.0 http://localhost:8000/api/schema/ -o src/api/schema.d.ts`). `openapi-typescript` не ставлю в dependencies: он требует TypeScript 5, а здесь 7.
+- `src/api/client.ts` — `openapi-fetch` клиент с `baseUrl: window.location.origin`, динамическим `fetch`, `ApiError` и `toApiError`; экспорт типов `Category`, `Product`, `ProductPage`, `Review` из сгенерированной схемы.
+- `src/api/queries.ts` — `categoriesQuery` (staleTime 10 минут), `productsQuery` (placeholderData `keepPreviousData`, `queryKey ['products','list',query]`), `productQuery`, `reviewsQuery`, `suggestionQuery`; все через `api.GET`, проверяют `error` и передают `signal`.
+- `src/lib/catalogParams.ts` — валидирует `q`, `category`, `price_min`, `price_max`, `in_stock`, `on_sale`, `ordering` (белый список), `page` (целое >1); `src/lib/format.ts` — `Intl.NumberFormat`/RUB; `src/lib/categoryTree.ts` — плоский список с `parent` → дерево.
+- `src/router.tsx` — `createBrowserRouter`: `RootLayout` с `ErrorBoundary: RouteError`, `HydrateFallback`, loader каталога/корня через `prefetchQuery` (`categoriesQuery`, `productsQuery`), loader товара через `ensureQueryData(productQuery(slug))`, `RouteError` (404 товара → «Не найдено»), `NotFoundPage` для `*`, вложенные маршруты. `main.tsx` — `QueryClientProvider` + `RouterProvider` + `ReactQueryDevtools`.
+- Компоненты: `CategoryNav` (дерево категорий), `Filters` (управляет URL), `ProductCard` (наведение/фокус → `prefetchQuery(productQuery)`), `Pagination`, `ProductGridSkeleton`, `RootLayout`, `RouteError`, `NotFoundPage`, `ProductPage` (suspense, отзывы), `Reviews`, `Breadcrumbs`.
+- Состояние в адресе: `/?category=books`, `?ordering=-price`; смена сортировки удаляет `page`. Запросы через прокси проверены: всего 30 товаров (20 на странице, `next` с localhost:5173), «Книги» — 8, поиск `q=канбан` — 1 товар, `ordering=-price` первым отдаёт MacBook Air (119990.00), `q=канбон` — 0 и suggestion.
+- `npm run typecheck` / `npm run lint` / `npm run build` — без ошибок (Vite build: 171 modules, JS 366.56 kB / gzip 115.22 kB). `vitest` — **11 тестов, все OK**: 7 базовых (2 catalogParams, 1 categoryTree, 4 CatalogPage) + подсказка, debounce цены, хлебные крошки и ProductList.
+
+### Самостоятельные задания (часть 10)
+
+1. **Подсказка при опечатке** — API `/api/catalog/suggest/` + `suggestionQuery`; `CatalogPage` при `results.length === 0` и наличии `q` делает запрос и показывает ссылку «Возможно, вы искали: …». API-тесты и тест компонента с MSW добавлены.
+2. **Хлебные крошки** — `src/components/Breadcrumbs.tsx`: из `categoriesQuery` (уже в кэше) строит цепочку `parent` до корня, показывает `Главная → …категории… → товар`; `ProductPage` заменил одиночную ссылку на категорию. Тест в `Breadcrumbs.test.tsx`.
+3. **Общий debounce текстовых фильтров** — `Filters.tsx`: `values` для `q`, `price_min`, `price_max`, `scheduleUpdate` с единым таймером 300 мс для каждого поля и очисткой таймеров при unmount. Тест в `CatalogPage.test.tsx` (три `fireEvent.change` → нет запроса через 150 мс → ровно один запрос через суммарно 300+ мс, `price_min=1000` в URL).
+
+### Ревью кода ассистента (часть 9)
+
+- `frontend/CODE_REVIEW.md`: разбор **14 проблем** исходного компонента (react-router-dom, any, useEffect без кэша/отмены, абсолютный URL, незакодированная категория, нет проверки `response.ok`, пагинация `results`, пустые deps, гонка, строки вместо Decimal, `key={i}`, id вместо slug, `<li>` для итога и т.д.).
+- Исправленный компонент — `frontend/src/components/ProductList.tsx` (**26 строк**): типизированный проп, `useQuery(productsQuery({ category }))`, состояния загрузки/ошибки/`refetch`, ссылки `/products/${product.slug}`, `key={product.id}`, `formatPrice`, сумма в целых копейках и вне списка. API отдаёт только страницу, поэтому подпись «Итого по странице»; бизнес-итог заказа считает сервер.
+- `ProductList.test.tsx` с MSW проверяет категорию в запросе, отрисовку товаров, slug-ссылки и сумму 1290.00 + 1190.00 = 2480 ₽.
+
+### Проверки
+
+```powershell
+docker compose exec web python manage.py test --settings=config.settings.test
+docker compose exec web coverage run manage.py test --settings=config.settings.test
+docker compose exec web coverage report --fail-under=80
+docker compose exec web python manage.py spectacular --validate --file /tmp/schema.yml
+docker compose exec web python manage.py makemigrations --check --dry-run
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+- Backend: **34 теста OK**, coverage **87%** (1057 statements, 138 missed); makemigrations — No changes detected; `manage.py check` — no issues.
+- Frontend: **11 тестов OK**, typecheck/lint/build без ошибок.
+- В `.pre-commit-config.yaml` добавлены локальные хуки `frontend-lint` (`npm --prefix frontend run lint`) и `frontend-typecheck` (`npm --prefix frontend run typecheck`); для тестов они не блокируют, но запускаются отдельно командой `npm test`.
+- AGENTS.md в корне описывает стек и правила для ИИ-ассистентов; в `README` и `frontend/README.md` описаны запуск, API, тесты и самостоятельные задания.
